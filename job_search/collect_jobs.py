@@ -1,104 +1,29 @@
+def collect_jobs():
+    """Collect and combine vacancies from all job sources."""
 
-def collect_jobicy_jobs():
-    """Collect worldwide remote vacancies using pagination."""
+    print("\nStarting global remote job collection...")
 
-    print("\nConnecting to Jobicy...")
+    remotive_jobs = collect_remotive_jobs()
+    jobicy_jobs = collect_jobicy_jobs()
 
-    jobs = []
-    seen_ids = set()
-    cursor = None
-    page_number = 0
+    all_jobs = remotive_jobs + jobicy_jobs
 
-    try:
-        while True:
+    unique_jobs = {}
 
-            params = {
-                "count": 100,
-                "tag": JOBICY_SEARCH_TERMS,
-                "order": "newest"
-            }
+    for job in all_jobs:
+        job_id = job.get("id")
+        source = job.get("source", "")
 
-            if cursor:
-                params["cursor"] = cursor
+        key = (source, job_id)
 
-            response = requests.get(
-                JOBICY_API,
-                params=params,
-                headers={"Accept": "application/json"},
-                timeout=REQUEST_TIMEOUT
-            )
+        if key not in unique_jobs:
+            unique_jobs[key] = job
 
-            response.raise_for_status()
-            data = response.json()
+    jobs = list(unique_jobs.values())
 
-            page_jobs = data.get("jobs", [])
-            page_number += 1
+    print("\nJob collection summary:")
+    print("Remotive vacancies:", len(remotive_jobs))
+    print("Jobicy vacancies:", len(jobicy_jobs))
+    print("Total unique vacancies:", len(jobs))
 
-            for vacancy in page_jobs:
-
-                job_id = vacancy.get("id")
-
-                if job_id in seen_ids:
-                    continue
-
-                seen_ids.add(job_id)
-
-                salary_min = vacancy.get("salaryMin")
-                salary_max = vacancy.get("salaryMax")
-                salary_currency = vacancy.get("salaryCurrency", "")
-                salary_period = vacancy.get("salaryPeriod", "")
-
-                salary = ""
-
-                if salary_min is not None or salary_max is not None:
-                    salary = (
-                        f"{salary_min or 'Not specified'} - "
-                        f"{salary_max or 'Not specified'} "
-                        f"{salary_currency} / {salary_period}"
-                    ).strip()
-
-                category = vacancy.get("jobIndustry", [])
-
-                if isinstance(category, list):
-                    category = ", ".join(
-                        str(item) for item in category
-                    )
-
-                description = (
-                    vacancy.get("jobExcerpt", "")
-                    + "\n"
-                    + vacancy.get("jobDescription", "")
-                )
-
-                jobs.append({
-                    "id": job_id,
-                    "title": vacancy.get("jobTitle", ""),
-                    "company": vacancy.get("companyName", ""),
-                    "location": vacancy.get("jobGeo", ""),
-                    "salary": salary,
-                    "description": description,
-                    "url": vacancy.get("url", ""),
-                    "source": "Jobicy",
-                    "publication_date": vacancy.get("pubDate", ""),
-                    "job_type": vacancy.get("jobType", ""),
-                    "category": category
-                })
-
-            print(
-                f"Jobicy page {page_number}: "
-                f"{len(page_jobs)} vacancies"
-            )
-
-            cursor = data.get("nextCursor")
-
-            if not cursor:
-                break
-
-        print("Total Jobicy vacancies retrieved:", len(jobs))
-
-        return jobs
-
-    except (requests.RequestException, ValueError) as error:
-
-        print("Jobicy collection failed:", error)
-        return jobs
+    return jobs
