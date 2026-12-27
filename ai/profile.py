@@ -1,81 +1,99 @@
 
+"""
+Remote Job Hunter AI
+Professional profile used for job matching.
+"""
+
 CANDIDATE_PROFILE = {
-    "name": "[Your Name]",
 
-    "professional_summary": (
-        "Administrative and operations professional with extensive "
-        "experience in executive assistance, office administration, "
-        "human resources, recruitment, onboarding, and remote support."
-    ),
+    "professional_summary": """
+    Experienced administration, executive support, HR and
+    operations professional with more than 10 years of
+    combined experience. Experienced in supporting senior
+    leadership, coordinating administrative operations,
+    recruitment, onboarding, documentation and reporting.
+    Also experienced in international remote work.
+    """,
 
-    "core_skills": [
+    "target_roles": [
+        "Executive Assistant",
+        "Virtual Assistant",
+        "Operations Assistant",
+        "Administrative Assistant",
+        "HR Assistant",
+        "HR Coordinator",
+        "Executive Secretary",
+        "Operations Coordinator",
+    ],
+
+    "experience": [
+
         {
-            "position": "Executive Secretary",
+            "position": "Executive Secretary to Vice Chancellor",
             "organization": "University of Agriculture Swat",
-            "duration": "More than 3 years",
-            "responsibilities": [
-                "Executive support to senior university leadership",
-                "Calendar and meeting coordination",
-                "Official correspondence and documentation",
-                "Administrative operations and reporting",
-                "Stakeholder communication"
+            "experience": "More than 3 years",
+            "skills": [
+                "executive support",
+                "calendar coordination",
+                "administrative management",
+                "official correspondence",
+                "confidential documentation",
+                "stakeholder coordination",
+                "senior leadership support",
             ]
         },
+
         {
             "position": "Administrative and Finance Officer",
             "organization": "University of Agriculture Swat",
-            "responsibilities": [
-                "Administrative coordination",
-                "Financial documentation",
-                "Office management",
-                "Records and reporting"
+            "skills": [
+                "administration",
+                "finance coordination",
+                "reporting",
+                "documentation",
+                "office operations",
+                "record management",
             ]
         },
+
         {
-            "position": "Remote Administrative and Operations Support",
+            "position": "Remote Administrative and Operations Work",
             "organization": "Adecco UK",
-            "responsibilities": [
-                "Remote administrative support",
-                "Operations coordination",
-                "Professional communication"
+            "skills": [
+                "remote administration",
+                "operations support",
+                "international communication",
+                "independent working",
             ]
         },
+
         {
             "position": "HR Officer",
             "organization": "Light Heart Insurance Agency, USA",
-            "responsibilities": [
-                "Recruitment and candidate screening",
-                "Employee onboarding",
-                "HR documentation and records",
-                "Payroll coordination"
+            "skills": [
+                "recruitment coordination",
+                "candidate screening",
+                "employee onboarding",
+                "employee records",
+                "personnel documentation",
+                "compliance coordination",
+                "payroll coordination",
             ]
         }
     ],
 
-    "education": [
-        "MPhil Environmental Sciences",
-        "BS Geology"
-    ],
-
-    "certifications": [
-        "Google Project Management",
-        "Google Business Analysis",
-        "Google Data Analytics"
-    ],
-
-    "skills": [
+    "core_skills": [
         "Executive Assistance",
-        "Virtual Assistance",
         "Administrative Management",
-        "Operations Management",
         "Human Resources",
         "Recruitment",
         "Candidate Screening",
         "Employee Onboarding",
+        "Operations Coordination",
         "Documentation",
         "Reporting",
-        "Calendar Management",
-        "Email Management",
+        "Stakeholder Management",
+        "Confidential Information Handling",
         "Microsoft Excel",
         "Microsoft Word",
         "Microsoft Outlook",
@@ -83,35 +101,23 @@ CANDIDATE_PROFILE = {
         "Project Management",
         "Business Analysis",
         "Data Analytics",
-        "Remote Team Coordination"
     ],
 
-    "target_roles": [
-        "Executive Assistant",
-        "Virtual Assistant",
-        "Admin Finance",
-        "Human Resource",
-        "Data Entry",
-        "Operations Assistant",
-        "Administrative Assistant"
+    "education": [
+        "MPhil Environmental Sciences",
+        "BS Geology",
+    ],
+
+    "certifications": [
+        "Google Project Management",
+        "Business Analysis",
+        "Data Analytics",
     ],
 
     "job_preferences": {
-        "work_type": "Remote",
-        "location": [
-            "Worldwide",
-            "Global",
-            "Pakistan",
-            "Anywhere"
-        ],
-        "salary_min": 150,
-        "salary_max": 1000,
-        "currency": "USD",
-        "salary_period": "Monthly"
-    },
-
-    "application_preferences": {
-        "require_human_approval": True,
-        "automatic_submission": False
+        "work_arrangement": "Remote",
+        "location": "Worldwide",
+        "minimum_monthly_salary_usd": 200,
+        "maximum_monthly_salary_usd": 1000,
     }
 }
