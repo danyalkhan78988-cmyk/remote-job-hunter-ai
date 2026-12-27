@@ -1,30 +1,22 @@
+
 """
 Remote Job Hunter AI
-Job filtering module.
-
-Selects vacancies according to job title,
-remote-work status, and monthly salary.
+Worldwide job filtering engine.
 """
 
 import re
+
 from collect_jobs import collect_jobs
-
-
-# Our preferred job positions
-TARGET_ROLES = [
-    "executive assistant",
-    "virtual assistant",
-    "operations assistant",
-    "administrative assistant",
-]
-
-# Monthly salary requirements in USD
-MIN_MONTHLY_SALARY = 500
-MAX_MONTHLY_SALARY = 1000
+from config import (
+    TARGET_ROLES,
+    MIN_MONTHLY_SALARY,
+    MAX_MONTHLY_SALARY,
+    REMOTE_KEYWORDS,
+)
 
 
 def matches_role(job):
-    """Check whether the job matches our preferred positions."""
+    """Check whether the vacancy matches our target positions."""
 
     title = job.get("title", "").lower()
 
@@ -32,33 +24,23 @@ def matches_role(job):
 
 
 def is_remote(job):
-    """Check whether the vacancy offers remote work."""
+    """Check whether the vacancy is remote."""
 
-    location = job.get("location", "").lower()
-    title = job.get("title", "").lower()
+    text = " ".join([
+        job.get("title", ""),
+        job.get("location", ""),
+        job.get("description", ""),
+    ]).lower()
 
-    remote_keywords = [
-        "remote",
-        "worldwide",
-        "work from home",
-        "anywhere",
-    ]
-
-    return any(
-        word in location or word in title
-        for word in remote_keywords
-    )
+    return any(keyword in text for keyword in REMOTE_KEYWORDS)
 
 
 def matches_salary(job):
-    """Check whether the stated monthly salary overlaps our target."""
+    """Check whether the stated monthly USD salary matches our target."""
 
     salary = job.get("salary", "").lower()
 
-    # For now, only evaluate salaries clearly stated as monthly.
-    monthly_terms = ["month", "monthly", "per month"]
-
-    if not any(term in salary for term in monthly_terms):
+    if not any(term in salary for term in ["month", "monthly"]):
         return False
 
     amounts = re.findall(r"\d[\d,]*", salary)
@@ -66,19 +48,51 @@ def matches_salary(job):
     if not amounts:
         return False
 
-    amounts = [int(amount.replace(",", "")) for amount in amounts]
+    amounts = [
+        int(amount.replace(",", ""))
+        for amount in amounts
+    ]
 
-    lowest_salary = min(amounts)
-    highest_salary = max(amounts)
+    lowest = min(amounts)
+    highest = max(amounts)
 
     return (
-        lowest_salary <= MAX_MONTHLY_SALARY
-        and highest_salary >= MIN_MONTHLY_SALARY
+        lowest <= MAX_MONTHLY_SALARY
+        and highest >= MIN_MONTHLY_SALARY
     )
 
 
+def check_country_eligibility(job):
+    """Flag whether worldwide eligibility is confirmed or needs checking."""
+
+    text = " ".join([
+        job.get("location", ""),
+        job.get("country", ""),
+        job.get("eligibility", ""),
+        job.get("description", ""),
+    ]).lower()
+
+    worldwide_terms = [
+        "worldwide",
+        "work from anywhere",
+        "anywhere in the world",
+        "global remote",
+        "open to all countries",
+    ]
+
+    pakistan_terms = [
+        "pakistan",
+        "pakistani applicants",
+    ]
+
+    if any(term in text for term in worldwide_terms + pakistan_terms):
+        return "Potentially eligible - verify employer requirements"
+
+    return "Country eligibility needs verification"
+
+
 def filter_jobs(jobs):
-    """Return vacancies matching all our requirements."""
+    """Select vacancies matching the configured requirements."""
 
     selected_jobs = []
 
@@ -89,6 +103,9 @@ def filter_jobs(jobs):
             and is_remote(job)
             and matches_salary(job)
         ):
+
+            job["eligibility_status"] = check_country_eligibility(job)
+
             selected_jobs.append(job)
 
     return selected_jobs
@@ -97,7 +114,6 @@ def filter_jobs(jobs):
 if __name__ == "__main__":
 
     all_jobs = collect_jobs()
-
     matching_jobs = filter_jobs(all_jobs)
 
     print("\nREMOTE JOB HUNTER AI")
@@ -113,4 +129,5 @@ if __name__ == "__main__":
         print("Company:", job["company"])
         print("Location:", job["location"])
         print("Salary:", job["salary"])
+        print("Eligibility:", job["eligibility_status"])
         print("Application link:", job["url"])
