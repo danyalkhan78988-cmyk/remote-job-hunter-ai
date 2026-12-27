@@ -13,9 +13,9 @@ JOBICY_API = "https://jobicy.com/api/jobs"
 REQUEST_TIMEOUT = 30
 
 JOBICY_SEARCH_TERMS = (
-    "executive assistant,administrative assistant,virtual assistant,"
-    "hr assistant,hr coordinator,recruitment coordinator,"
-    "data entry,operations assistant,office administrator"
+    "executive assistant,administrative assistant,"
+    "virtual assistant,hr coordinator,recruitment coordinator,"
+    "data entry,operations assistant"
 )
 
 
