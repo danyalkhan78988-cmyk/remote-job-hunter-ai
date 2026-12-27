@@ -1,13 +1,14 @@
 
 """
 Remote Job Hunter AI
-Improved job matching engine for Saboor Khan.
+Integrated job filtering and AI candidate-matching engine.
 """
 
 import re
 
 from ai.profile import CANDIDATE_PROFILE
 from job_search.collect_jobs import collect_jobs
+from job_search.filter_jobs import filter_jobs
 
 
 # --------------------------------------------------
@@ -17,8 +18,11 @@ from job_search.collect_jobs import collect_jobs
 def clean_text(text):
     """Remove HTML and normalize text for matching."""
 
+    if text is None:
+        return ""
+
     text = re.sub(r"<[^>]+>", " ", str(text))
-    text = re.sub(r"&nbsp;|&#39;|&amp;", " ", text)
+    text = re.sub(r"&nbsp;|&#39;|&amp;", " ", text, flags=re.I)
     text = re.sub(r"\s+", " ", text)
 
     return text.lower().strip()
@@ -39,10 +43,13 @@ ROLE_GROUPS = {
         "office assistant",
         "office administrator",
         "office coordinator",
+        "office manager",
         "virtual assistant",
         "personal assistant",
         "remote office assistant",
         "administrative coordinator",
+        "admin assistant",
+        "admin officer",
     ],
 
     "human_resources": [
@@ -80,6 +87,7 @@ ROLE_GROUPS = {
         "data administrator",
         "records assistant",
         "records administrator",
+        "records management",
         "document controller",
     ],
 
@@ -87,6 +95,7 @@ ROLE_GROUPS = {
         "operations assistant",
         "operations coordinator",
         "operations administrator",
+        "operations officer",
         "business operations assistant",
         "business support assistant",
         "business support coordinator",
@@ -103,7 +112,7 @@ ROLE_GROUPS = {
 # --------------------------------------------------
 
 def find_matches(text, keywords):
-    """Find unique keywords present in the job text."""
+    """Find unique candidate skills mentioned in job text."""
 
     matches = []
 
@@ -119,7 +128,7 @@ def find_matches(text, keywords):
 def get_candidate_experience_skills():
     skills = []
 
-    for experience in CANDIDATE_PROFILE["experience"]:
+    for experience in CANDIDATE_PROFILE.get("experience", []):
         skills.extend(experience.get("skills", []))
 
     return list(dict.fromkeys(skills))
@@ -129,21 +138,24 @@ def get_candidate_experience_skills():
 # 4. JOB TITLE RELEVANCE
 # --------------------------------------------------
 
-def assess_role(title):
-    """Identify whether a vacancy matches candidate career paths."""
+def assess_role(title, filtered_groups=None):
+    """Identify vacancies relevant to candidate career paths."""
 
     title = clean_text(title)
     matched_groups = []
 
     for group, titles in ROLE_GROUPS.items():
+        if any(clean_text(role) in title for role in titles):
+            matched_groups.append(group)
 
-        if any(role in title for role in titles):
+    # Preserve relevant groups identified by the filtering engine.
+    for group in filtered_groups or []:
+        if group not in matched_groups:
             matched_groups.append(group)
 
     if matched_groups:
         return True, matched_groups
 
-    # Additional closely related administrative titles.
     related_terms = [
         "office management",
         "administrative support",
@@ -164,51 +176,27 @@ def assess_role(title):
 
 
 # --------------------------------------------------
-# 5. LOCATION AND COUNTRY ELIGIBILITY
+# 5. LOCATION ELIGIBILITY SCORING
 # --------------------------------------------------
 
-def assess_location(location, description):
-    """Estimate location suitability. Employer confirmation is required."""
+def assess_location_score(job):
+    """Use the filtering engine's eligibility assessment."""
 
-    location_text = clean_text(location + " " + description)
+    status = clean_text(job.get("eligibility_status", ""))
 
-    restricted_terms = [
-        "us residents only",
-        "usa residents only",
-        "united states residents only",
-        "must reside in the united states",
-        "must be located in the united states",
-        "uk residents only",
-        "must reside in the uk",
-        "canada residents only",
-    ]
+    if "worldwide stated" in status or "pakistan explicitly listed" in status:
+        return 10, status
 
-    if any(term in location_text for term in restricted_terms):
-        return 0, "Restricted location - verify before applying"
+    if "pakistan explicitly excluded" in status:
+        return 0, status
 
-    worldwide_terms = [
-        "worldwide",
-        "work from anywhere",
-        "anywhere in the world",
-        "all countries",
-        "global remote",
-    ]
+    if "country eligibility not specified" in status:
+        return 5, status
 
-    pakistan_terms = [
-        "pakistan",
-        "pakistani applicants",
-    ]
+    if "unclear" in status or "requires verification" in status:
+        return 3, status
 
-    if any(term in location_text for term in pakistan_terms):
-        return 10, "Pakistan mentioned - verify employer eligibility"
-
-    if any(term in location_text for term in worldwide_terms):
-        return 10, "Worldwide opportunity - verify country eligibility"
-
-    if not location.strip():
-        return 5, "Location unclear - manual verification required"
-
-    return 3, "Geographic eligibility requires verification"
+    return 5, status or "Country eligibility requires manual verification"
 
 
 # --------------------------------------------------
@@ -216,16 +204,24 @@ def assess_location(location, description):
 # --------------------------------------------------
 
 def assess_salary_score(job):
-    status = str(job.get("salary_status", "")).lower()
+    """Reward suitable salaries without excluding higher-paying jobs."""
 
-    if "within target" in status:
-        return 5, "Advertised salary matches target"
+    status = clean_text(job.get("salary_status", ""))
 
-    if not job.get("salary") or "not disclosed" in status:
+    if "within monthly target" in status:
+        return 5, "Advertised salary matches monthly target"
+
+    if "above monthly target" in status:
+        return 5, "Advertised salary exceeds target - attractive opportunity"
+
+    if "overlaps monthly target" in status:
+        return 4, "Salary range overlaps monthly target"
+
+    if "below monthly target" in status:
+        return 2, "Salary appears below target - review opportunity"
+
+    if not job.get("salary"):
         return 3, "Salary not disclosed - manual review needed"
-
-    if "outside target" in status:
-        return 2, "Advertised salary requires review"
 
     return 3, "Salary requires manual verification"
 
@@ -238,7 +234,6 @@ def calculate_job_score(job):
 
     title = clean_text(job.get("title", ""))
     description = clean_text(job.get("description", ""))
-    location = clean_text(job.get("location", ""))
 
     full_text = title + " " + description
 
@@ -247,7 +242,10 @@ def calculate_job_score(job):
 
     # A. Job title relevance: maximum 35 points
 
-    role_relevant, matched_groups = assess_role(title)
+    role_relevant, matched_groups = assess_role(
+        title,
+        job.get("role_groups", [])
+    )
 
     if role_relevant:
         score += 35
@@ -257,7 +255,7 @@ def calculate_job_score(job):
 
     # B. Core skills: maximum 30 points
 
-    candidate_skills = CANDIDATE_PROFILE["core_skills"]
+    candidate_skills = CANDIDATE_PROFILE.get("core_skills", [])
 
     matched_skills = find_matches(full_text, candidate_skills)
 
@@ -276,10 +274,7 @@ def calculate_job_score(job):
 
     matched_experience = find_matches(full_text, experience_skills)
 
-    experience_score = min(
-        20,
-        len(matched_experience) * 2
-    )
+    experience_score = min(20, len(matched_experience) * 2)
 
     score += experience_score
 
@@ -291,13 +286,9 @@ def calculate_job_score(job):
 
     # D. Location suitability: maximum 10 points
 
-    location_score, eligibility_status = assess_location(
-        location,
-        description
-    )
+    location_score, eligibility_status = assess_location_score(job)
 
     score += location_score
-
     reasons.append(eligibility_status)
 
     # E. Salary suitability: maximum 5 points
@@ -317,20 +308,14 @@ def calculate_job_score(job):
 
     score = min(score, 100)
 
-    # Match categories
-
     if score >= 80:
         category = "Excellent Match"
-
     elif score >= 65:
         category = "Strong Match"
-
     elif score >= 50:
         category = "Possible Match"
-
     elif score >= 40:
         category = "Review Manually"
-
     else:
         category = "Low Priority"
 
@@ -339,6 +324,7 @@ def calculate_job_score(job):
         "match_category": category,
         "matching_reasons": reasons,
         "matched_skills": matched_skills,
+        "matched_experience_skills": matched_experience,
         "matched_role_groups": matched_groups,
         "eligibility_status": eligibility_status,
         "salary_score": salary_score,
@@ -347,7 +333,7 @@ def calculate_job_score(job):
 
 
 # --------------------------------------------------
-# 8. RUN JOB MATCHER
+# 8. INTEGRATED JOB MATCHER
 # --------------------------------------------------
 
 def run_matcher():
@@ -355,14 +341,29 @@ def run_matcher():
     print("\nREMOTE JOB HUNTER AI")
     print("====================")
 
-    print("Candidate:", CANDIDATE_PROFILE["name"])
-    print("Location:", CANDIDATE_PROFILE["job_preferences"]["location"])
+    print("Candidate:", CANDIDATE_PROFILE.get("name", "Candidate"))
 
-    print("\nEvaluating vacancies against candidate profile...")
+    preferences = CANDIDATE_PROFILE.get("job_preferences", {})
 
-    jobs = collect_jobs()
+    print(
+        "Candidate location:",
+        preferences.get("candidate_base_country", "Pakistan")
+    )
+
+    print("\nCollecting vacancies...")
+
+    all_jobs = collect_jobs()
+
+    print("\nApplying advanced worldwide job filters...")
+
+    jobs = filter_jobs(all_jobs)
+
+    print("Vacancies collected:", len(all_jobs))
+    print("Relevant remote vacancies:", len(jobs))
 
     results = []
+
+    print("\nEvaluating candidate-job compatibility...")
 
     for job in jobs:
 
@@ -372,25 +373,47 @@ def run_matcher():
 
         results.append(job)
 
+    # Rank by candidate match, then listing quality.
     results.sort(
-        key=lambda item: item["match_score"],
-        reverse=True
+        key=lambda item: (
+            item.get("match_score", 0),
+            item.get("quality_score", 0),
+        ),
+        reverse=True,
     )
 
-    print("\nVacancies evaluated:", len(results))
+    excellent = sum(
+        1 for job in results
+        if job["match_category"] == "Excellent Match"
+    )
+
+    strong = sum(
+        1 for job in results
+        if job["match_category"] == "Strong Match"
+    )
+
+    print("\nMATCHING SUMMARY")
+    print("----------------")
+    print("Vacancies evaluated:", len(results))
+    print("Excellent matches:", excellent)
+    print("Strong matches:", strong)
 
     print("\nTOP MATCHING VACANCIES")
 
     for job in results[:20]:
 
-        print("\n-----------------------------")
+        print("\n--------------------------------")
         print("Position:", job.get("title"))
         print("Company:", job.get("company"))
         print("Match score:", job["match_score"], "/100")
         print("Category:", job["match_category"])
         print("Location:", job.get("location"))
-        print("Eligibility:", job["eligibility_status"])
+        print("Work arrangement:", job.get("work_arrangement"))
+        print("Eligibility:", job.get("eligibility_status"))
         print("Salary:", job.get("salary"))
+        print("Salary assessment:", job.get("salary_status"))
+        print("Quality score:", job.get("quality_score"))
+        print("Freshness:", job.get("freshness_status"))
         print("Reasons:", job["matching_reasons"])
         print("Application:", job.get("url"))
 
