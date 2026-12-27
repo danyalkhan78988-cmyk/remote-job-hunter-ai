@@ -8,7 +8,7 @@ CANDIDATE_PROFILE = {
         "human resources, recruitment, onboarding, and remote support."
     ),
 
-    "experience": [
+    "core_skills": [
         {
             "position": "Executive Secretary",
             "organization": "University of Agriculture Swat",
